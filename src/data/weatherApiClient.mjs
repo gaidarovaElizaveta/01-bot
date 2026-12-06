@@ -1,6 +1,6 @@
 /**
  * Слой данных: WeatherAPI.com.
- * Знает формат внешнего API и переводит его в доменную модель Weather.
+ * Знает формат внешнего API и переводит его в модель Weather.
  * Документация: https://www.weatherapi.com/docs/
  */
 import { ExternalServiceError, NotFoundError } from '../shared/errors.mjs';
@@ -8,12 +8,27 @@ import { HttpError, requestJson } from './httpClient.mjs';
 
 const BASE_URL = 'https://api.weatherapi.com/v1';
 
+/**
+ * Модель погоды, которую клиент отдаёт наверх (уже без формата WeatherAPI).
+ * @typedef {object} Weather
+ * @property {string} city
+ * @property {string} region
+ * @property {string} country
+ * @property {string} localTime     "2026-12-04 17:00" — местное время города
+ * @property {number} temperatureC
+ * @property {number} feelsLikeC
+ * @property {string} condition     "Облачно"
+ * @property {number} humidity      %
+ * @property {number} windKph
+ * @property {number} pressureMb
+ */
+
 // Коды ошибок WeatherAPI: https://www.weatherapi.com/docs/#intro-error-codes
 const LOCATION_NOT_FOUND = 1006;
 
 export function createWeatherApiClient({ apiKey, timeoutMs }) {
   return {
-    /** @returns {Promise<import('../business/models.mjs').Weather>} */
+    /** @returns {Promise<Weather>} */
     async getCurrent(query) {
       const url = new URL(`${BASE_URL}/current.json`);
       url.search = new URLSearchParams({ key: apiKey, q: query, lang: 'ru', aqi: 'no' });

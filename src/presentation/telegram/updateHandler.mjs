@@ -1,6 +1,6 @@
 /**
  * Слой представления: принимает Update от Telegram, маршрутизирует команды
- * в бизнес-слой и отправляет ответ. Ничего не знает о WeatherAPI/Frankfurter.
+ * в юзкейсы бизнес-слоя и отправляет ответ. Ничего не знает о WeatherAPI/Frankfurter.
  */
 import { AppError, NotFoundError, ValidationError } from '../../shared/errors.mjs';
 import { parseCommand } from './parseCommand.mjs';
@@ -19,19 +19,39 @@ export const BOT_COMMANDS = [
   { command: 'convert', description: 'Валюты: /convert 100 USD EUR' },
 ];
 
-export function createUpdateHandler({ telegram, weatherService, currencyService, logger, botUsername = null }) {
-  const commands = {
-    start: async (_cmd, message) => formatStart(message.from?.first_name),
-    help: async (_cmd, message) => formatStart(message.from?.first_name),
+/**
+ * Команда → юзкейс. Каждая команда только разбирает аргументы, вызывает
+ * ровно один юзкейс (функцию) бизнес-слоя и форматирует результат.
+ *
+ *   /start, /help              → UC-1 showHelp           (только представление)
+ *   /weather <город>           → UC-2 getCurrentWeather  (business/weather.mjs)
+ *   /convert <сумма> <из> [в]  → UC-3 convertCurrency    (business/currency.mjs)
+ *   /convert                   → UC-4 listCurrencies     (business/currency.mjs)
+ *
+ * @param {object} deps
+ * @param {{ getCurrentWeather, convertCurrency, listCurrencies }} deps.useCases
+ */
+export function createUpdateHandler({ telegram, useCases, logger, botUsername = null }) {
+  const { getCurrentWeather, convertCurrency, listCurrencies } = useCases;
 
-    weather: async ({ argsText }) => formatWeather(await weatherService.getCurrentWeather(argsText)),
+  // UC-1 showHelp: бизнес-логики нет — статический текст.
+  const showHelp = async (_cmd, message) => formatStart(message.from?.first_name);
+
+  const commands = {
+    start: showHelp,
+    help: showHelp,
+
+    // UC-2 getCurrentWeather
+    weather: async ({ argsText }) => formatWeather(await getCurrentWeather({ city: argsText })),
 
     convert: async ({ args }) => {
-      if (args.length === 0) return formatConvertHelp(await currencyService.listCurrencies());
-      // Допускаем «/convert 100 USD to EUR» и «/convert 100 USD в EUR».
+      // UC-4 listCurrencies
+      if (args.length === 0) return formatConvertHelp(await listCurrencies());
+
+      // UC-3 convertCurrency. Допускаем «/convert 100 USD to EUR» и «/convert 100 USD в EUR».
       const [amount, from, ...rest] = args;
       const to = rest.filter((w) => !/^(to|в|in)$/i.test(w))[0];
-      return formatConversion(await currencyService.convert({ amount, from, to }));
+      return formatConversion(await convertCurrency({ amount, from, to }));
     },
   };
 

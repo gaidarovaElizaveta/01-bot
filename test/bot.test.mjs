@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCommand } from '../src/presentation/telegram/parseCommand.mjs';
 import { createUpdateHandler } from '../src/presentation/telegram/updateHandler.mjs';
-import { createCurrencyService } from '../src/business/currencyService.mjs';
-import { createWeatherService } from '../src/business/weatherService.mjs';
+import { createWeatherUseCases } from '../src/business/weather.mjs';
+import { createCurrencyUseCases } from '../src/business/currency.mjs';
 import { NotFoundError, ValidationError } from '../src/shared/errors.mjs';
 
 test('parseCommand', () => {
@@ -15,47 +15,79 @@ test('parseCommand', () => {
   assert.equal(parseCommand('привет'), null);
 });
 
-const ratesClient = {
-  getCurrencies: async () => ({ USD: 'Dollar', EUR: 'Euro', GBP: 'Pound', JPY: 'Yen' }),
-  getLatestRates: async (base, symbols) => ({
-    base, date: '2026-12-03', rates: Object.fromEntries(symbols.map((s) => [s, 2])),
-  }),
-};
+function fakeRatesClient() {
+  const calls = { currencies: 0 };
+  return {
+    calls,
+    getCurrencies: async () => {
+      calls.currencies++;
+      return { USD: 'Dollar', EUR: 'Euro', GBP: 'Pound', JPY: 'Yen' };
+    },
+    getLatestRates: async (base, symbols) => ({
+      base, date: '2026-12-03', rates: Object.fromEntries(symbols.map((s) => [s, 2])),
+    }),
+  };
+}
 
-test('currencyService.convert', async () => {
-  const svc = createCurrencyService({ ratesClient });
-  const r = await svc.convert({ amount: '10,5', from: 'usd', to: 'eur' });
+function makeUseCases({ ratesClient = fakeRatesClient(), weatherClient } = {}) {
+  return { ...createWeatherUseCases({ weatherClient }), ...createCurrencyUseCases({ ratesClient }) };
+}
+
+test('UC-2 getCurrentWeather: нормализует город и проверяет ввод', async () => {
+  const asked = [];
+  const { getCurrentWeather } = makeUseCases({
+    weatherClient: { getCurrent: async (city) => (asked.push(city), { city }) },
+  });
+  assert.deepEqual(await getCurrentWeather({ city: '  Нижний   Новгород ' }), { city: 'Нижний Новгород' });
+  assert.deepEqual(asked, ['Нижний Новгород']);
+  await assert.rejects(getCurrentWeather({ city: '  ' }), ValidationError);
+  await assert.rejects(getCurrentWeather({ city: 'x'.repeat(101) }), ValidationError);
+});
+
+test('UC-3 convertCurrency', async () => {
+  const { convertCurrency } = makeUseCases();
+  const r = await convertCurrency({ amount: '10,5', from: 'usd', to: 'eur' });
   assert.deepEqual(r.results, [{ currency: 'EUR', rate: 2, value: 21 }]);
 
-  const many = await svc.convert({ amount: 1, from: 'USD' });
+  const many = await convertCurrency({ amount: 1, from: 'USD' });
   assert.deepEqual(many.results.map((x) => x.currency), ['EUR', 'GBP', 'JPY']);
 
-  await assert.rejects(svc.convert({ amount: '-1', from: 'USD' }), ValidationError);
-  await assert.rejects(svc.convert({ amount: 'abc', from: 'USD' }), ValidationError);
-  await assert.rejects(svc.convert({ amount: 1, from: 'US' }), ValidationError);
-  await assert.rejects(svc.convert({ amount: 1, from: 'RUB' }), NotFoundError);
+  await assert.rejects(convertCurrency({ amount: '-1', from: 'USD' }), ValidationError);
+  await assert.rejects(convertCurrency({ amount: 'abc', from: 'USD' }), ValidationError);
+  await assert.rejects(convertCurrency({ amount: 1, from: 'US' }), ValidationError);
+  await assert.rejects(convertCurrency({ amount: 1, from: 'RUB' }), NotFoundError);
 });
 
-test('weatherService: пустой город — ошибка ввода', async () => {
-  const svc = createWeatherService({ weatherClient: { getCurrent: async () => assert.fail() } });
-  await assert.rejects(svc.getCurrentWeather('  '), ValidationError);
+test('UC-4 listCurrencies + общий кеш справочника валют', async () => {
+  const ratesClient = fakeRatesClient();
+  const { listCurrencies, convertCurrency } = makeUseCases({ ratesClient });
+  assert.deepEqual(await listCurrencies(), ['EUR', 'GBP', 'JPY', 'USD']);
+  await convertCurrency({ amount: 1, from: 'USD', to: 'EUR' });
+  assert.equal(ratesClient.calls.currencies, 1);
 });
 
-test('updateHandler: ответ на /convert и экранирование ошибок', async () => {
+test('updateHandler: команды попадают в свои юзкейсы, ошибки экранируются', async () => {
   const sent = [];
   const handle = createUpdateHandler({
     telegram: { sendMessage: async (chatId, text) => sent.push({ chatId, text }) },
-    weatherService: { getCurrentWeather: async () => { throw new NotFoundError('Город «<b>» не найден.'); } },
-    currencyService: createCurrencyService({ ratesClient }),
+    useCases: makeUseCases({
+      weatherClient: { getCurrent: async () => { throw new NotFoundError('Город «<b>» не найден.'); } },
+    }),
     logger: { info() {}, warn() {}, error() {} },
   });
   const msg = (text) => ({ update_id: 1, message: { message_id: 1, text, chat: { id: 42, type: 'private' } } });
 
-  await handle(msg('/convert 100 USD to EUR'));
+  await handle(msg('/convert 100 USD to EUR')); // UC-3
   assert.match(sent.at(-1).text, /200 EUR/);
 
-  await handle(msg('/weather <b>'));
+  await handle(msg('/convert')); // UC-4
+  assert.match(sent.at(-1).text, /EUR, GBP, JPY, USD/);
+
+  await handle(msg('/weather <b>')); // UC-2
   assert.match(sent.at(-1).text, /&lt;b&gt;/);
+
+  await handle(msg('/start')); // UC-1
+  assert.match(sent.at(-1).text, /\/weather/);
 
   await handle(msg('/unknown'));
   assert.match(sent.at(-1).text, /\/start/);

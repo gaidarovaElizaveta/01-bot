@@ -14,6 +14,7 @@
     "webhook:set": "node scripts/webhook.mjs set",
     "webhook:info": "node scripts/webhook.mjs info",
     "webhook:delete": "node scripts/webhook.mjs delete",
+    "docs:c4": "node scripts/render-c4.mjs",
     "test": "node --test \"test/**/*.test.mjs\""
   },
   "dependencies": {

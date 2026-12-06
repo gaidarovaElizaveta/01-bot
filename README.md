@@ -1,9 +1,9 @@
 # 01-bot
 
 Telegram-бот: погода ([WeatherAPI.com](https://www.weatherapi.com/)) и конвертация валют ([Frankfurter](https://frankfurter.dev/)).
-Работает локально, Telegram достучивается до него через туннель: localhost.run (по умолчанию) или Cloudflare Tunnel.
+Работает локально, Telegram достучивается до него через SSH-туннель [localhost.run](https://localhost.run).
 
-Архитектура (C4, слои, безопасность): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+Архитектура: диаграммы C4 (Mermaid + SVG) — [docs/C4](docs/C4/README.md), слои и безопасность — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Команды
 
@@ -18,8 +18,7 @@ Frankfurter берёт курсы ЕЦБ: обновляются раз в ра�
 ## Требования
 
 - Node.js ≥ 20, зависимости: [Hono](https://hono.dev/) и `@hono/node-server` — `npm install`
-- для туннеля по умолчанию (localhost.run) — только `ssh`, он есть в macOS
-- для Cloudflare — `cloudflared`: `brew install cloudflared`
+- `ssh` для туннеля (есть в macOS)
 - `token.mjs` в корне (в `.gitignore`):
 
 ```js
@@ -43,30 +42,20 @@ npm run tunnel
 
 Готово — пишите боту.
 
-### Какой туннель выбрать
-
-| | `localhost.run` (по умолчанию) | `cloudflare` |
-|---|---|---|
-| Запуск | `npm start` + `npm run tunnel` | `TUNNEL=cloudflare npm start` + `TUNNEL=cloudflare npm run tunnel` |
-| Что нужно | ssh | cloudflared, открытый исходящий порт 7844 |
-| Проверка IP Telegram | **нет** — туннель не сообщает реальный IP, заголовки клиента подделываются | да, по `CF-Connecting-IP` |
-| Адрес | `*.lhr.life`, периодически меняется (webhook перерегистрируется сам) | `*.trycloudflare.com`, новый при каждом запуске |
-
-`TUNNEL` должен быть одинаковым для сервера и туннеля: от него зависит, включается ли проверка IP.
-В сетях, где режут Cloudflare Tunnel (TLS-рукопожатие на порт 7844 обрывается), используйте localhost.run.
+Адрес `xxx.lhr.life` периодически меняется — скрипт замечает это и перерегистрирует webhook сам.
 
 ## Прочее
 
 ```bash
 npm test                 # юнит-тесты (безопасность, парсер, сервисы)
+npm run docs:c4          # перегенерировать SVG диаграмм C4 из docs/C4/*.md
 npm run webhook:info     # что Telegram знает о webhook (last_error_message и т.п.)
 npm run webhook:delete   # снять webhook вручную
 npm run webhook:set -- https://<адрес>   # зарегистрировать вручную
 ```
 
-Переменные окружения (необязательно): `TUNNEL` (`localhost.run` | `cloudflare`), `PORT` (3000), `HOST` (127.0.0.1),
-`WEBHOOK_SECRET` (иначе генерируется в `.webhook-secret`), `TELEGRAM_IP_CHECK=false` — отключить проверку IP Telegram
-(только для отладки), `TUNNEL_VERBOSE=1` — показывать вывод туннеля, `TUNNEL_PROTOCOL=quic` — QUIC для cloudflared.
+Переменные окружения (необязательно): `PORT` (3000), `HOST` (127.0.0.1), `WEBHOOK_SECRET`
+(иначе генерируется в `.webhook-secret`), `TUNNEL_VERBOSE=1` — показывать вывод ssh-туннеля.
 
 ## Структура
 
@@ -75,15 +64,14 @@ src/
   index.mjs                 composition root
   config.mjs                конфиг и секреты
   presentation/             слой представления
-    http/app.mjs            Hono-приложение: заголовки, /health, роуты
-    http/routes/            Hono-роут webhook Telegram
-    http/middleware/        telegramAuth — проверка подлинности
-    http/security.mjs       чистые функции: secret token, IP Telegram, дедуп
-    http/server.mjs         адаптер Node (@hono/node-server)
+    http/app.mjs            Hono-приложение: webhook (секрет → JSON → лимит → 200), /health
+    http/security.mjs       проверка secret token, дедупликация update_id
     telegram/               разбор команд, ответы, форматирование
-  business/                 бизнес-слой: weatherService, currencyService
+  business/                 бизнес-слой, юзкейсы — функции
+    weather.mjs             UC-2 getCurrentWeather
+    currency.mjs            UC-3 convertCurrency, UC-4 listCurrencies (+ кеш справочника валют)
   data/                     слой данных: клиенты WeatherAPI, Frankfurter, Telegram
   shared/                   ошибки, логгер
-scripts/                    tunnel, управление webhook
+scripts/                    туннель localhost.run, управление webhook, рендер C4
 test/
 ```

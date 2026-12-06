@@ -42,23 +42,6 @@ if (!SECRET_FORMAT.test(webhookSecret)) {
   throw new Error('WEBHOOK_SECRET: 32–256 символов из A-Z a-z 0-9 _ -');
 }
 
-/**
- * Туннели и то, можно ли им доверять в вопросе «с какого IP пришёл запрос».
- *  - cloudflare:    Cloudflare сам выставляет CF-Connecting-IP (клиент не может его подделать).
- *  - localhost.run: заголовки клиента проходят как есть, реальный IP не передаётся →
- *                   проверить сеть Telegram невозможно, остаётся только secret token.
- */
-export const TUNNELS = {
-  cloudflare: { clientIpHeader: 'cf-connecting-ip' },
-  'localhost.run': { clientIpHeader: null },
-};
-
-const tunnel = process.env.TUNNEL ?? 'localhost.run';
-if (!Object.hasOwn(TUNNELS, tunnel)) {
-  throw new Error(`TUNNEL: одно из ${Object.keys(TUNNELS).join(', ')}`);
-}
-const { clientIpHeader } = TUNNELS[tunnel];
-
 export const config = Object.freeze({
   telegramToken: required(TELEGRAM_TOKEN, 'TELEGRAM_TOKEN'),
   weatherApiKey: required(WEATHER_API_KEY, 'WEATHER_API_KEY'),
@@ -68,12 +51,6 @@ export const config = Object.freeze({
   host: process.env.HOST ?? '127.0.0.1',
   port: Number(process.env.PORT ?? 3000),
   webhookPath: '/telegram/webhook',
-
-  tunnel,
-  // Заголовок с реальным IP клиента, которому можно доверять (зависит от туннеля).
-  clientIpHeader,
-  // Проверка сети Telegram — только если туннель честно сообщает IP клиента.
-  checkTelegramIp: Boolean(clientIpHeader) && process.env.TELEGRAM_IP_CHECK !== 'false',
 
   httpTimeoutMs: 8_000,
   maxBodyBytes: 256 * 1024,

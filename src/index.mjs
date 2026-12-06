@@ -1,8 +1,9 @@
 /**
  * Composition root: собирает три слоя и запускает HTTP-сервер.
  *
- *   presentation (Hono http, telegram)  →  business (services)  →  data (API clients)
+ *   presentation (Hono http, telegram)  →  business (use cases)  →  data (API clients)
  */
+import { serve } from '@hono/node-server';
 import { config } from './config.mjs';
 import { logger } from './shared/logger.mjs';
 
@@ -10,12 +11,11 @@ import { createTelegramClient } from './data/telegramClient.mjs';
 import { createWeatherApiClient } from './data/weatherApiClient.mjs';
 import { createFrankfurterClient } from './data/frankfurterClient.mjs';
 
-import { createWeatherService } from './business/weatherService.mjs';
-import { createCurrencyService } from './business/currencyService.mjs';
+import { createWeatherUseCases } from './business/weather.mjs';
+import { createCurrencyUseCases } from './business/currency.mjs';
 
 import { createUpdateHandler } from './presentation/telegram/updateHandler.mjs';
 import { createApp } from './presentation/http/app.mjs';
-import { getNodePeerIp, startServer } from './presentation/http/server.mjs';
 
 const { httpTimeoutMs: timeoutMs } = config;
 
@@ -24,9 +24,11 @@ const telegram = createTelegramClient({ token: config.telegramToken, timeoutMs }
 const weatherClient = createWeatherApiClient({ apiKey: config.weatherApiKey, timeoutMs });
 const ratesClient = createFrankfurterClient({ timeoutMs });
 
-// Business
-const weatherService = createWeatherService({ weatherClient });
-const currencyService = createCurrencyService({ ratesClient });
+// Business: юзкейсы getCurrentWeather (UC-2), convertCurrency (UC-3), listCurrencies (UC-4)
+const useCases = {
+  ...createWeatherUseCases({ weatherClient }),
+  ...createCurrencyUseCases({ ratesClient }),
+};
 
 // Presentation
 let botUsername = null;
@@ -37,20 +39,16 @@ try {
   logger.warn('Не удалось получить getMe (проверьте TELEGRAM_TOKEN):', err);
 }
 
-const handleUpdate = createUpdateHandler({ telegram, weatherService, currencyService, logger, botUsername });
-const app = createApp({ config, handleUpdate, getPeerIp: getNodePeerIp, logger });
+const handleUpdate = createUpdateHandler({ telegram, useCases, logger, botUsername });
+const app = createApp({ config, handleUpdate, logger });
 
-function logStartup() {
+const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, () => {
   logger.info(`Сервер слушает http://${config.host}:${config.port}${config.webhookPath}`);
-  logger.info(`Туннель: ${config.tunnel}`);
-  if (config.checkTelegramIp) {
-    logger.info(`Проверка IP Telegram: включена (заголовок ${config.clientIpHeader})`);
-  } else {
-    logger.warn('Проверка IP Telegram выключена: туннель не передаёт доверенный IP клиента. Защита — secret token.');
-  }
-}
-
-const server = startServer({ app, host: config.host, port: config.port, onListening: logStartup });
+});
+// Защита от «медленных» клиентов.
+server.headersTimeout = 5_000;
+server.requestTimeout = 10_000;
+server.keepAliveTimeout = 5_000;
 
 function shutdown(signal) {
   logger.info(`${signal}: останавливаюсь…`);

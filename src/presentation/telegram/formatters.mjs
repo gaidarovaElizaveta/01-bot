@@ -27,7 +27,7 @@ export function formatStart(firstName) {
   ].join('\n');
 }
 
-/** @param {import('../../business/models.mjs').Weather} w */
+/** @param {import('../../data/weatherApiClient.mjs').Weather} w */
 export function formatWeather(w) {
   const place = [w.city, w.region, w.country].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
   return [
@@ -42,7 +42,7 @@ export function formatWeather(w) {
   ].join('\n');
 }
 
-/** @param {import('../../business/models.mjs').Conversion} c */
+/** @param {import('../../business/currency.mjs').Conversion} c */
 export function formatConversion(c) {
   const lines = c.results.map(
     (r) => `<b>${num(r.value)} ${r.currency}</b>  <i>(1 ${c.from} = ${num(r.rate, 4)} ${r.currency})</i>`,
