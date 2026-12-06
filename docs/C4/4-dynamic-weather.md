@@ -9,7 +9,8 @@ sequenceDiagram
     participant TG as Telegram Bot API
     participant T as Туннель<br/>(сервер + агент)
     participant A as Hono app<br/>(http/app.mjs)
-    participant H as updateHandler
+    participant H as commandController
+    participant P as presenter
     participant UC as getCurrentWeather<br/>(UC-2, business/weather.mjs)
     participant WC as weatherApiClient
     participant W as WeatherAPI.com
@@ -28,6 +29,8 @@ sequenceDiagram
     W-->>WC: JSON
     WC-->>UC: Weather (доменная модель)
     UC-->>H: Weather
+    H->>P: formatWeather(weather)
+    P-->>H: HTML-текст
     H->>TG: sendMessage (HTTPS, bot token)
     TG-->>U: 📍 Минск … °C
 ```

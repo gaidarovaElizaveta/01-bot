@@ -1,6 +1,7 @@
 /**
- * Слой представления: принимает Update от Telegram, маршрутизирует команды
- * в юзкейсы бизнес-слоя и отправляет ответ. Ничего не знает о WeatherAPI/Frankfurter.
+ * Controller (слой представления): принимает Update от Telegram, решает,
+ * какой юзкейс бизнес-слоя вызвать, и отправляет ответ, оформленный presenter'ом.
+ * Ничего не знает о WeatherAPI/Frankfurter.
  */
 import { AppError, NotFoundError, ValidationError } from '../../shared/errors.mjs';
 import { parseCommand } from './parseCommand.mjs';
@@ -10,7 +11,7 @@ import {
   formatConvertHelp,
   formatStart,
   formatWeather,
-} from './formatters.mjs';
+} from './presenter.mjs';
 
 // Список для меню команд в Telegram (setMyCommands).
 export const BOT_COMMANDS = [
@@ -31,7 +32,7 @@ export const BOT_COMMANDS = [
  * @param {object} deps
  * @param {{ getCurrentWeather, convertCurrency, listCurrencies }} deps.useCases
  */
-export function createUpdateHandler({ telegram, useCases, logger, botUsername = null }) {
+export function createCommandController({ telegram, useCases, logger, botUsername = null }) {
   const { getCurrentWeather, convertCurrency, listCurrencies } = useCases;
 
   // UC-1 showHelp: бизнес-логики нет — статический текст.

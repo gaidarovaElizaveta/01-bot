@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCommand } from '../src/presentation/telegram/parseCommand.mjs';
-import { createUpdateHandler } from '../src/presentation/telegram/updateHandler.mjs';
+import { createCommandController } from '../src/presentation/telegram/commandController.mjs';
 import { createWeatherUseCases } from '../src/business/weather.mjs';
 import { createCurrencyUseCases } from '../src/business/currency.mjs';
 import { NotFoundError, ValidationError } from '../src/shared/errors.mjs';
@@ -66,9 +66,9 @@ test('UC-4 listCurrencies + общий кеш справочника валют'
   assert.equal(ratesClient.calls.currencies, 1);
 });
 
-test('updateHandler: команды попадают в свои юзкейсы, ошибки экранируются', async () => {
+test('commandController: команды попадают в свои юзкейсы, ошибки экранируются', async () => {
   const sent = [];
-  const handle = createUpdateHandler({
+  const handle = createCommandController({
     telegram: { sendMessage: async (chatId, text) => sent.push({ chatId, text }) },
     useCases: makeUseCases({
       weatherClient: { getCurrent: async () => { throw new NotFoundError('Город «<b>» не найден.'); } },

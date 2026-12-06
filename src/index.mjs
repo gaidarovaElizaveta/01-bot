@@ -14,7 +14,7 @@ import { createFrankfurterClient } from './data/frankfurterClient.mjs';
 import { createWeatherUseCases } from './business/weather.mjs';
 import { createCurrencyUseCases } from './business/currency.mjs';
 
-import { createUpdateHandler } from './presentation/telegram/updateHandler.mjs';
+import { createCommandController } from './presentation/telegram/commandController.mjs';
 import { createApp } from './presentation/http/app.mjs';
 
 const { httpTimeoutMs: timeoutMs } = config;
@@ -39,7 +39,7 @@ try {
   logger.warn('Не удалось получить getMe (проверьте TELEGRAM_TOKEN):', err);
 }
 
-const handleUpdate = createUpdateHandler({ telegram, useCases, logger, botUsername });
+const handleUpdate = createCommandController({ telegram, useCases, logger, botUsername });
 const app = createApp({ config, handleUpdate, logger });
 
 const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, () => {

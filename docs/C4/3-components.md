@@ -25,11 +25,14 @@ secret token → JSON → bodyLimit →
 [функции]
 isValidSecret (timingSafeEqual),
 дедупликация update_id`"]
-      handler["`**telegram/updateHandler**
-[JS]
-Таблица «команда → юзкейс»,
-UC-1 /start (showHelp),
-ответы и ошибки`"]
+      controller["`**telegram/commandController**
+[Controller]
+parseCommand, таблица «команда → юзкейс»,
+UC-1 /start (showHelp), обработка ошибок`"]
+      presenter["`**telegram/presenter**
+[Presenter]
+Weather, Conversion → HTML-текст,
+экранирование`"]
     end
 
     subgraph business["Business · src/business · юзкейсы"]
@@ -61,10 +64,11 @@ setWebhook`"]
 
   agent -- "HTTP, loopback" --> honoApp
   honoApp -- "проверка секрета, дедуп" --> security
-  honoApp -- "handleUpdate(update)" --> handler
-  handler -- "/weather → getCurrentWeather()" --> weatherUC
-  handler -- "/convert → convertCurrency() · listCurrencies()" --> currencyUC
-  handler -- "sendMessage" --> tgClient
+  honoApp -- "handleUpdate(update)" --> controller
+  controller -- "/weather → getCurrentWeather()" --> weatherUC
+  controller -- "/convert → convertCurrency() · listCurrencies()" --> currencyUC
+  controller -- "результат юзкейса" --> presenter
+  controller -- "sendMessage" --> tgClient
   weatherUC -- "getCurrent" --> weatherClient
   currencyUC -- "getLatestRates, getCurrencies" --> fxClient
   weatherClient -- "HTTPS" --> weather
@@ -74,7 +78,7 @@ setWebhook`"]
   classDef component fill:#85bbf0,stroke:#5d82a8,color:#000000
   classDef container fill:#438dd5,stroke:#3c7fc0,color:#ffffff
   classDef external fill:#8a8a8a,stroke:#6b6b6b,color:#ffffff
-  class honoApp,security,handler,weatherUC,currencyUC,weatherClient,fxClient,tgClient component
+  class honoApp,security,controller,presenter,weatherUC,currencyUC,weatherClient,fxClient,tgClient component
   class agent container
   class weather,fx,telegram external
   style app fill:#ffffff,stroke:#444444,stroke-dasharray:6 4,color:#444444
@@ -87,7 +91,7 @@ setWebhook`"]
 
 | Слой | Компоненты | Что делает | Чего не делает |
 |---|---|---|---|
-| Presentation | `http/app`, `http/security`, `telegram/updateHandler` (+ `parseCommand`, `formatters`) | HTTP (Hono), проверка secret token, команда → юзкейс, форматирование ответа; UC-1 `/start` целиком здесь | Не ходит во внешние API, не проверяет бизнес-правила |
+| Presentation | `http/app`, `http/security`, `telegram/commandController` (+ `parseCommand`), `telegram/presenter` | HTTP (Hono), проверка secret token; controller выбирает юзкейс, presenter оформляет ответ; UC-1 `/start` целиком здесь | Не ходит во внешние API, не проверяет бизнес-правила |
 | Business | `weather.mjs` (UC-2), `currency.mjs` (UC-3, UC-4) | Один юзкейс = одна функция = одна задача пользователя со своими правилами | Не знает про Telegram, Hono и формат ответов API |
 | Data | `weatherApiClient`, `frankfurterClient`, `telegramClient` (+ общий `httpClient`) | Вызовы внешних API, перевод DTO в модели и ошибки | Не содержит бизнес-логики |
 
@@ -95,11 +99,11 @@ setWebhook`"]
 
 Юзкейс — обычная функция бизнес-слоя: одна задача пользователя, одна команда.
 Связь «команда → юзкейс» собрана в таблице `commands` в
-[updateHandler.mjs](../../src/presentation/telegram/updateHandler.mjs), юзкейсы создаются в [index.mjs](../../src/index.mjs).
+[commandController.mjs](../../src/presentation/telegram/commandController.mjs), юзкейсы создаются в [index.mjs](../../src/index.mjs).
 
 | Юзкейс | Команда | Функция · файл | Правила | Данные |
 |---|---|---|---|---|
-| **UC-1** Показать справку | `/start`, `/help` | — (только `updateHandler` → `formatStart`) | — | — |
+| **UC-1** Показать справку | `/start`, `/help` | — (только `commandController` → `presenter.formatStart`) | — | — |
 | **UC-2** Узнать погоду | `/weather <город>` | `getCurrentWeather` · [weather.mjs](../../src/business/weather.mjs) | город не пустой, ≤ 100 символов | `weatherApiClient` → WeatherAPI.com |
 | **UC-3** Конвертировать сумму | `/convert <сумма> <из> [в]` | `convertCurrency` · [currency.mjs](../../src/business/currency.mjs) | сумма > 0 и ≤ 10¹², коды из справочника; без «в» — 5 популярных валют | `frankfurterClient` → Frankfurter |
 | **UC-4** Список валют | `/convert` без аргументов | `listCurrencies` · [currency.mjs](../../src/business/currency.mjs) | — | `frankfurterClient` → Frankfurter |

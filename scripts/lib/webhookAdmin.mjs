@@ -4,7 +4,7 @@
  */
 import { config } from '../../src/config.mjs';
 import { createTelegramClient } from '../../src/data/telegramClient.mjs';
-import { BOT_COMMANDS } from '../../src/presentation/telegram/updateHandler.mjs';
+import { BOT_COMMANDS } from '../../src/presentation/telegram/commandController.mjs';
 
 export const telegram = createTelegramClient({ token: config.telegramToken, timeoutMs: 15_000 });
 

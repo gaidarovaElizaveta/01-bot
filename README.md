@@ -66,7 +66,9 @@ src/
   presentation/             слой представления
     http/app.mjs            Hono-приложение: webhook (секрет → JSON → лимит → 200), /health
     http/security.mjs       проверка secret token, дедупликация update_id
-    telegram/               разбор команд, ответы, форматирование
+    telegram/commandController.mjs  controller: команда → юзкейс, ответ, ошибки
+    telegram/presenter.mjs          presenter: результат юзкейса → HTML-текст
+    telegram/parseCommand.mjs       разбор текста команды
   business/                 бизнес-слой, юзкейсы — функции
     weather.mjs             UC-2 getCurrentWeather
     currency.mjs            UC-3 convertCurrency, UC-4 listCurrencies (+ кеш справочника валют)

@@ -1,5 +1,6 @@
 /**
- * Превращает доменные модели в текст сообщений Telegram (parse_mode: HTML).
+ * Presenter (слой представления): превращает результаты юзкейсов
+ * в текст сообщений Telegram (parse_mode: HTML).
  * Любые данные извне (ввод пользователя, ответы API) проходят через escapeHtml.
  */
 export function escapeHtml(value) {
