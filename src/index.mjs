@@ -10,9 +10,13 @@ import { logger } from './shared/logger.mjs';
 import { createTelegramClient } from './data/telegramClient.mjs';
 import { createWeatherApiClient } from './data/weatherApiClient.mjs';
 import { createFrankfurterClient } from './data/frankfurterClient.mjs';
+import { createJokeApiClient } from './data/jokeApiClient.mjs';
+import { createDogCeoClient } from './data/dogCeoClient.mjs';
 
 import { createWeatherUseCases } from './business/weather.mjs';
 import { createCurrencyUseCases } from './business/currency.mjs';
+import { createJokeUseCases } from './business/joke.mjs';
+import { createDogUseCases } from './business/dog.mjs';
 
 import { createCommandController } from './presentation/telegram/commandController.mjs';
 import { createApp } from './presentation/http/app.mjs';
@@ -23,11 +27,16 @@ const { httpTimeoutMs: timeoutMs } = config;
 const telegram = createTelegramClient({ token: config.telegramToken, timeoutMs });
 const weatherClient = createWeatherApiClient({ apiKey: config.weatherApiKey, timeoutMs });
 const ratesClient = createFrankfurterClient({ timeoutMs });
+const jokeClient = createJokeApiClient({ baseUrl: config.jokeApiUrl, timeoutMs });
+const dogClient = createDogCeoClient({ baseUrl: config.dogApiUrl, timeoutMs });
 
-// Business: юзкейсы getCurrentWeather (UC-2), convertCurrency (UC-3), listCurrencies (UC-4)
+// Business: юзкейсы getCurrentWeather (UC-2), convertCurrency (UC-3), listCurrencies (UC-4),
+// getJoke (UC-5), getRandomDogPhoto (UC-6)
 const useCases = {
   ...createWeatherUseCases({ weatherClient }),
   ...createCurrencyUseCases({ ratesClient }),
+  ...createJokeUseCases({ jokeClient }),
+  ...createDogUseCases({ dogClient }),
 };
 
 // Presentation

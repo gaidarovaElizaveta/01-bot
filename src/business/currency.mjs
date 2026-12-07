@@ -36,10 +36,10 @@ function parseAmount(raw) {
 function parseCurrency(raw, supported) {
   const code = String(raw ?? '').trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(code)) {
-    throw new ValidationError(`«${raw}» не похоже на код валюты. Используйте трёхбуквенный код: USD, EUR, GBP…`);
+    throw new ValidationError(`«${raw}» не похоже на код валюты. Используй трёхбуквенный код: USD, EUR, GBP…`);
   }
   if (!supported.has(code)) {
-    throw new NotFoundError(`Валюта ${code} не поддерживается. Отправьте /convert без аргументов — покажу список.`);
+    throw new NotFoundError(`Валюта ${code} не поддерживается. Отправь /convert без аргументов — покажу список.`);
   }
   return code;
 }

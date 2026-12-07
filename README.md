@@ -1,9 +1,10 @@
 # 01-bot
 
-Telegram-бот: погода ([WeatherAPI.com](https://www.weatherapi.com/)) и конвертация валют ([Frankfurter](https://frankfurter.dev/)).
+Telegram-бот: погода ([WeatherAPI.com](https://www.weatherapi.com/)), конвертация валют ([Frankfurter](https://frankfurter.dev/)),
+шутки ([JokeAPI](https://v2.jokeapi.dev/)) и фото собак ([Dog CEO](https://dog.ceo/dog-api/)).
 Работает локально, Telegram достучивается до него через SSH-туннель [localhost.run](https://localhost.run).
 
-Архитектура: диаграммы C4 (Mermaid + SVG) — [docs/C4](docs/C4/README.md), слои и безопасность — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+Документация — [docs](docs/README.md): спецификации в [docs/specs](docs/specs/README.md), диаграммы C4 и юзкейсов (Mermaid + SVG) в [docs/diagrams](docs/diagrams/README.md).
 
 ## Команды
 
@@ -12,6 +13,8 @@ Telegram-бот: погода ([WeatherAPI.com](https://www.weatherapi.com/)) и
 | `/start` | список возможностей |
 | `/weather <город>` | `/weather Санкт-Петербург` |
 | `/convert <сумма> <из> [в]` | `/convert 100 USD EUR`, `/convert 50 EUR` (к нескольким популярным), `/convert` — список валют |
+| `/joke [категория]` | `/joke`, `/joke programming` (Misc, Programming, Pun, Spooky, Christmas…) |
+| `/dog` | случайное фото собаки |
 
 Frankfurter берёт курсы ЕЦБ: обновляются раз в рабочий день, **RUB не поддерживается**.
 
@@ -47,15 +50,16 @@ npm run tunnel
 ## Прочее
 
 ```bash
-npm test                 # юнит-тесты (безопасность, парсер, сервисы)
-npm run docs:c4          # перегенерировать SVG диаграмм C4 из docs/C4/*.md
+npm test                 # тесты: безопасность, юзкейсы, команды
+npm run docs:diagrams    # перегенерировать SVG диаграмм (C4 и юзкейсы) из docs/diagrams/*/*.md
 npm run webhook:info     # что Telegram знает о webhook (last_error_message и т.п.)
 npm run webhook:delete   # снять webhook вручную
 npm run webhook:set -- https://<адрес>   # зарегистрировать вручную
 ```
 
 Переменные окружения (необязательно): `PORT` (3000), `HOST` (127.0.0.1), `WEBHOOK_SECRET`
-(иначе генерируется в `.webhook-secret`), `TUNNEL_VERBOSE=1` — показывать вывод ssh-туннеля.
+(иначе генерируется в `.webhook-secret`), `TUNNEL_VERBOSE=1` — показывать вывод ssh-туннеля,
+`JOKE_API_URL`, `DOG_API_URL` — адреса JokeAPI и Dog CEO (например, чтобы проверить ответ при недоступном сервисе).
 
 ## Структура
 
@@ -72,8 +76,10 @@ src/
   business/                 бизнес-слой, юзкейсы — функции
     weather.mjs             UC-2 getCurrentWeather
     currency.mjs            UC-3 convertCurrency, UC-4 listCurrencies (+ кеш справочника валют)
-  data/                     слой данных: клиенты WeatherAPI, Frankfurter, Telegram
+    joke.mjs                UC-5 getJoke
+    dog.mjs                 UC-6 getRandomDogPhoto
+  data/                     слой данных: клиенты WeatherAPI, Frankfurter, JokeAPI, Dog CEO, Telegram
   shared/                   ошибки, логгер
-scripts/                    туннель localhost.run, управление webhook, рендер C4
+scripts/                    туннель localhost.run, управление webhook, рендер диаграмм
 test/
 ```

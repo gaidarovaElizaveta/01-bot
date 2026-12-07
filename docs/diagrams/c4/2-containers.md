@@ -2,6 +2,8 @@
 
 Из каких запускаемых частей состоит система и как они общаются.
 
+Зелёной рамкой отмечено новое по ТЗ [03-joke](../../specs/03-joke.md) и [04-dog](../../specs/04-dog.md): добавлено вместе с командами `/joke` и `/dog`.
+
 ```mermaid
 ---
 title: "01-bot · C4 уровень 2 · Контейнеры"
@@ -26,7 +28,7 @@ TLS с доверенным сертификатом`"]
     app["`**Bot App**
 [Container: Node.js 24 + Hono]
 Проверяет подлинность запросов,
-выполняет юзкейсы UC-1…UC-4,
+выполняет юзкейсы UC-1…UC-6,
 ходит во внешние API.
 Слушает 127.0.0.1:3000`"]
 
@@ -46,6 +48,11 @@ tunnel.mjs, webhook.mjs:
 [Software System, внешняя]`"]
   fx["`**Frankfurter**
 [Software System, внешняя]`"]
+  joke["`**JokeAPI**
+[Software System, внешняя]`"]
+  dog["`**Dog CEO**
+[Software System, внешняя]
+dog.ceo/api + images.dog.ceo`"]
 
   telegram -- "`POST /telegram/webhook
 [HTTPS + secret token]`" --> edge
@@ -54,12 +61,18 @@ tunnel.mjs, webhook.mjs:
   agent -- "`Пробрасывает
 [HTTP по loopback]`" --> app
   app -- "Читает при старте" --> secrets
-  app -- "`sendMessage, getMe
+  app -- "`sendMessage, sendPhoto, getMe
 [HTTPS]`" --> telegram
   app -- "`UC-2: current.json
 [HTTPS/JSON]`" --> weather
   app -- "`UC-3, UC-4: latest, currencies
 [HTTPS/JSON]`" --> fx
+  app -- "`UC-5: /joke/Категория?safe-mode
+[HTTPS/JSON]`" --> joke
+  app -- "`UC-6: /breeds/image/random
+[HTTPS/JSON]`" --> dog
+  telegram -- "`UC-6: скачивает фото
+[HTTPS]`" --> dog
   scripts -- "Запускает" --> agent
   scripts -- "Читает" --> secrets
   scripts -- "`setWebhook с secret_token
@@ -69,6 +82,8 @@ tunnel.mjs, webhook.mjs:
   classDef external fill:#8a8a8a,stroke:#6b6b6b,color:#ffffff
   class agent,app,secrets,scripts container
   class telegram,edge,weather,fx external
+  classDef externalNew fill:#8a8a8a,stroke:#2e7d32,stroke-width:4px,color:#ffffff
+  class joke,dog externalNew
   style local fill:#ffffff,stroke:#444444,stroke-width:1px,stroke-dasharray:6 4,color:#444444
 ```
 

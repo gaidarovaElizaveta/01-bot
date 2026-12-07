@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Рендерит Mermaid-диаграммы из docs/C4/*.md в docs/C4/svg/*.svg.
- * Источник один — блок ```mermaid в .md, поэтому md и svg не расходятся.
+ * Рендерит Mermaid-диаграммы из docs/diagrams/<группа>/*.md в docs/diagrams/<группа>/svg/*.svg
+ * (группы: c4, use-cases). Источник один — блок ```mermaid в .md, поэтому md и svg не расходятся.
+ * Берутся только файлы, имя которых начинается с цифры.
  *
- *   npm run docs:c4
+ *   npm run docs:diagrams
  *
  * Нужен установленный Google Chrome (путь можно задать CHROME_PATH) и интернет:
  * Mermaid загружается с CDN в headless-браузер, npm-зависимостей не добавляет.
@@ -15,22 +16,30 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const C4_DIR = path.join(ROOT, 'docs', 'C4');
-const OUT_DIR = path.join(C4_DIR, 'svg');
+const DIAGRAMS_DIR = path.join(ROOT, 'docs', 'diagrams');
 const MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs';
 const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-const diagrams = readdirSync(C4_DIR)
-  .filter((f) => /^\d.*\.md$/.test(f))
-  .sort()
-  .map((file) => ({
-    name: file.replace(/\.md$/, ''),
-    source: /```mermaid\n([\s\S]*?)```/.exec(readFileSync(path.join(C4_DIR, file), 'utf8'))?.[1],
-  }))
-  .filter((d) => d.source);
+const groups = readdirSync(DIAGRAMS_DIR, { withFileTypes: true })
+  .filter((e) => e.isDirectory())
+  .map((e) => e.name)
+  .sort();
+
+// name — уникальный ключ «группа/файл», он же путь к svg относительно docs/diagrams.
+const diagrams = groups.flatMap((group) =>
+  readdirSync(path.join(DIAGRAMS_DIR, group))
+    .filter((f) => /^\d.*\.md$/.test(f))
+    .sort()
+    .map((file) => ({
+      group,
+      name: `${group}/${file.replace(/\.md$/, '')}`,
+      source: /```mermaid\n([\s\S]*?)```/.exec(readFileSync(path.join(DIAGRAMS_DIR, group, file), 'utf8'))?.[1],
+    }))
+    .filter((d) => d.source),
+);
 
 if (diagrams.length === 0) {
-  console.error('В docs/C4 нет .md с блоком ```mermaid');
+  console.error('В docs/diagrams/*/ нет .md с блоком ```mermaid');
   process.exit(1);
 }
 
@@ -49,11 +58,12 @@ const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
     // Переносы строк — только там, где они стоят в исходнике.
     markdownAutoWrap: false,
     flowchart: { htmlLabels: false, wrappingWidth: 600, curve: 'basis', padding: 12, nodeSpacing: 60, rankSpacing: 80 },
+    sequence: { mirrorActors: false, wrap: false },
   });
   const result = {};
   for (const d of ${payload}) {
     try {
-      result[d.name] = { svg: (await mermaid.render('c4-' + d.name, d.source)).svg };
+      result[d.name] = { svg: (await mermaid.render('d-' + d.name.replace(/[^a-z0-9]/gi, '-'), d.source)).svg };
     } catch (e) {
       result[d.name] = { error: String(e.message ?? e) };
     }
@@ -64,7 +74,7 @@ const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
   document.getElementById('out').textContent = 'DONE:' + btoa(bin);
 </script></body></html>`;
 
-const tmp = mkdtempSync(path.join(os.tmpdir(), 'render-c4-'));
+const tmp = mkdtempSync(path.join(os.tmpdir(), 'render-diagrams-'));
 const page = path.join(tmp, 'render.html');
 writeFileSync(page, html);
 
@@ -86,10 +96,9 @@ if (!encoded) {
 }
 
 const result = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
-mkdirSync(OUT_DIR, { recursive: true });
 
 let failed = false;
-for (const { name } of diagrams) {
+for (const { group, name } of diagrams) {
   const { svg, error } = result[name] ?? { error: 'нет результата' };
   if (error) {
     console.error(`✖ ${name}: ${error}`);
@@ -104,7 +113,9 @@ for (const { name } of diagrams) {
   // Страховка для XML-валидности: void-теги HTML должны быть самозакрытыми.
   const xmlSafe = withBackground.replace(/<br\s*>/g, '<br/>');
   const standalone = `<?xml version="1.0" encoding="UTF-8"?>\n${xmlSafe}\n`;
-  writeFileSync(path.join(OUT_DIR, `${name}.svg`), standalone);
-  console.log(`✔ docs/C4/svg/${name}.svg`);
+  const outDir = path.join(DIAGRAMS_DIR, group, 'svg');
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(path.join(outDir, `${path.basename(name)}.svg`), standalone);
+  console.log(`✔ docs/diagrams/${group}/svg/${path.basename(name)}.svg`);
 }
 process.exit(failed ? 1 : 0);

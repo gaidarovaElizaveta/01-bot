@@ -15,16 +15,28 @@ const num = (value, maxFractionDigits = 2) =>
 
 const signed = (value) => `${value > 0 ? '+' : ''}${num(value, 1)}`;
 
+/** UC-1: приветствие (ТЗ 04-dog, FR-3). */
 export function formatStart(firstName) {
-  const hello = firstName ? `Привет, ${escapeHtml(firstName)}!` : 'Привет!';
+  const hello = firstName ? `👋 Привет, ${escapeHtml(firstName)}!` : '👋 Привет!';
   return [
-    `${hello} Я умею:`,
-    '',
-    '🌤 <b>/weather</b> <i>город</i> — текущая погода',
-    '   например: <code>/weather Москва</code>',
-    '',
-    '💱 <b>/convert</b> <i>сумма</i> <i>валюта</i> [<i>валюта</i>] — конвертация по курсу ЕЦБ',
-    '   например: <code>/convert 100 USD EUR</code> или <code>/convert 50 EUR</code>',
+    `${hello} Я умею конвертировать валюты, показывать погоду, шутить и присылать фото собак.`,
+    'Попробуй, например:',
+    '/convert 100 USD EUR',
+    '/weather Минск',
+    '/joke programming',
+    '/dog',
+  ].join('\n');
+}
+
+/** Ответ на всё, что не команда бота (ТЗ 04-dog, FR-4). */
+export function formatDefault() {
+  return [
+    'Рад буду помочь, выбери команду:',
+    '/start - приветствие',
+    '/convert &lt;сумма&gt; &lt;из валюты&gt; &lt;в валюту&gt; - конвертация, например /convert 100 USD EUR',
+    '/weather &lt;город&gt; - погода сейчас, например /weather Минск',
+    '/joke [категория] - шутка, например /joke programming',
+    '/dog - случайное фото собаки',
   ].join('\n');
 }
 
@@ -63,4 +75,16 @@ export function formatConvertHelp(currencies) {
     '',
     `Поддерживаемые валюты: ${currencies.map(escapeHtml).join(', ')}`,
   ].join('\n');
+}
+
+/**
+ * UC-5: шутка. Две части — завязка, пустая строка, развязка. Текст не переводим.
+ * @param {import('../../data/jokeApiClient.mjs').Joke} joke
+ */
+export function formatJoke(joke) {
+  return `😄 ${joke.parts.map(escapeHtml).join('\n\n')}`;
+}
+
+export function formatJokeHelp() {
+  return ['Формат: /joke или /joke &lt;категория&gt;', 'Например: /joke programming'].join('\n');
 }

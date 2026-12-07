@@ -41,7 +41,7 @@ export function createWeatherApiClient({ apiKey, timeoutMs }) {
           throw new NotFoundError(`Город «${query}» не найден.`, { cause: err });
         }
         const apiMessage = err.data?.error?.message;
-        throw new ExternalServiceError('Сервис погоды сейчас недоступен, попробуйте позже.', {
+        throw new ExternalServiceError('Сервис погоды сейчас недоступен, попробуй позже.', {
           cause: err,
           details: `WeatherAPI: ${apiMessage ?? err.message}`,
         });

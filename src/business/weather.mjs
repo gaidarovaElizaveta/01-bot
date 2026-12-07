@@ -15,7 +15,7 @@ export function createWeatherUseCases({ weatherClient }) {
   /** UC-2: текущая погода в городе. */
   async function getCurrentWeather({ city: rawCity }) {
     const city = (rawCity ?? '').trim().replace(/\s+/g, ' ');
-    if (!city) throw new ValidationError('Укажите город, например: /weather Москва');
+    if (!city) throw new ValidationError('Укажи город, например: /weather Москва');
     if (city.length > MAX_CITY_LENGTH) throw new ValidationError('Слишком длинное название города.');
     return weatherClient.getCurrent(city);
   }

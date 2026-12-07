@@ -27,6 +27,8 @@ export function createTelegramClient({ token, timeoutMs }) {
         link_preview_options: { is_disabled: true },
         ...extra,
       }),
+    /** Фото по URL: Telegram сам скачивает картинку и показывает её в чате. */
+    sendPhoto: (chatId, photoUrl, extra = {}) => call('sendPhoto', { chat_id: chatId, photo: photoUrl, ...extra }),
     getMe: () => call('getMe'),
     setWebhook: (params) => call('setWebhook', params),
     deleteWebhook: (params) => call('deleteWebhook', params),

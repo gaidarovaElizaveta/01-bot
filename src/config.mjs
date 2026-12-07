@@ -52,6 +52,10 @@ export const config = Object.freeze({
   port: Number(process.env.PORT ?? 3000),
   webhookPath: '/telegram/webhook',
 
+  // Адреса внешних API без ключа. Переопределяются для проверки отказов (AC «неверный адрес»).
+  jokeApiUrl: process.env.JOKE_API_URL ?? 'https://v2.jokeapi.dev',
+  dogApiUrl: process.env.DOG_API_URL ?? 'https://dog.ceo/api',
+
   httpTimeoutMs: 8_000,
   maxBodyBytes: 256 * 1024,
 });

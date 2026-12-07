@@ -14,7 +14,7 @@ export function createFrankfurterClient({ timeoutMs }) {
     try {
       return await requestJson(url, { timeoutMs });
     } catch (err) {
-      throw new ExternalServiceError('Сервис курсов валют сейчас недоступен, попробуйте позже.', {
+      throw new ExternalServiceError('Сервис курсов валют сейчас недоступен, попробуй позже.', {
         cause: err,
         details: `Frankfurter: ${err.data?.message ?? err.message}`,
       });
