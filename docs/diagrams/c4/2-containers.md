@@ -32,10 +32,11 @@ TLS с доверенным сертификатом`"]
 ходит во внешние API.
 Слушает 127.0.0.1:3000`"]
 
-    secrets[("`**Секреты**
-[Container: файлы]
-token.mjs, .webhook-secret
-в .gitignore, права 600`")]
+    secrets[("`**Окружение**
+[Container: переменные окружения]
+TELEGRAM_TOKEN, WEATHER_API_KEY,
+WEBHOOK_SECRET. Локально — из .env
+(в .gitignore, права 600)`")]
 
     scripts["`**Скрипты управления**
 [Container: Node.js]
@@ -60,7 +61,8 @@ dog.ceo/api + images.dog.ceo`"]
 [SSH-туннель]`" --> agent
   agent -- "`Пробрасывает
 [HTTP по loopback]`" --> app
-  app -- "Читает при старте" --> secrets
+  app -- "`process.env при старте
+[--env-file-if-exists=.env]`" --> secrets
   app -- "`sendMessage, sendPhoto, getMe
 [HTTPS]`" --> telegram
   app -- "`UC-2: current.json
@@ -74,7 +76,7 @@ dog.ceo/api + images.dog.ceo`"]
   telegram -- "`UC-6: скачивает фото
 [HTTPS]`" --> dog
   scripts -- "Запускает" --> agent
-  scripts -- "Читает" --> secrets
+  scripts -- "process.env" --> secrets
   scripts -- "`setWebhook с secret_token
 [HTTPS]`" --> telegram
 
@@ -92,8 +94,8 @@ dog.ceo/api + images.dog.ceo`"]
 | Контейнер | Технология | Ответственность |
 |---|---|---|
 | Агент туннеля | `ssh -R …@localhost.run` | Исходящее шифрованное соединение; Telegram видит только публичный адрес туннеля |
-| **Bot App** | Node.js ≥ 20, Hono + `@hono/node-server` | Webhook-сервер и вся логика бота (уровень 3) |
-| Секреты | файлы `token.mjs`, `.webhook-secret` | Хранение ключей; в логи попадают замаскированными |
+| **Bot App** | Node.js ≥ 22.9, Hono + `@hono/node-server` | Webhook-сервер и вся логика бота (уровень 3) |
+| Окружение | переменные окружения; локально — файл `.env`, который загружает Node | Секреты и настройки. Код их не хранит, только читает `process.env`; в логи значения попадают замаскированными |
 | Скрипты управления | `npm run tunnel`, `npm run webhook:*` | Заключают «договор» с Telegram: регистрируют URL и `secret_token` |
 
 Назад: [Уровень 1](1-context.md) · Дальше: [Уровень 3 — Компоненты](3-components.md)

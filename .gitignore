@@ -1,8 +1,7 @@
 # Секреты — никогда не коммитим
-token.mjs
-.webhook-secret
 .env
 .env.*
+!.env.example
 
 node_modules/
 *.log

@@ -20,14 +20,21 @@ Frankfurter берёт курсы ЕЦБ: обновляются раз в ра�
 
 ## Требования
 
-- Node.js ≥ 20, зависимости: [Hono](https://hono.dev/) и `@hono/node-server` — `npm install`
+- Node.js ≥ 22.9, зависимости: [Hono](https://hono.dev/) и `@hono/node-server` — `npm install`
 - `ssh` для туннеля (есть в macOS)
-- `token.mjs` в корне (в `.gitignore`):
+- секреты в переменных окружения. Локально — файл `.env` (в `.gitignore`), образец — [.env.example](.env.example):
 
-```js
-export const TELEGRAM_TOKEN = "…"
-export const WEATHER_API_KEY = "…"
+```bash
+cp .env.example .env && chmod 600 .env
 ```
+
+  Заполните `TELEGRAM_TOKEN`, `WEATHER_API_KEY` и `WEBHOOK_SECRET`. Сгенерировать `WEBHOOK_SECRET`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+npm-скрипты загружают `.env` сами (`node --env-file-if-exists=.env`); переменные, уже заданные в окружении, важнее.
 
 ## Запуск
 
@@ -50,15 +57,14 @@ npm run tunnel
 ## Прочее
 
 ```bash
-npm test                 # тесты: безопасность, юзкейсы, команды
+npm test                 # тесты: безопасность, юзкейсы, команды, старт без обязательных переменных
 npm run docs:diagrams    # перегенерировать SVG диаграмм (C4 и юзкейсы) из docs/diagrams/*/*.md
 npm run webhook:info     # что Telegram знает о webhook (last_error_message и т.п.)
 npm run webhook:delete   # снять webhook вручную
 npm run webhook:set -- https://<адрес>   # зарегистрировать вручную
 ```
 
-Переменные окружения (необязательно): `PORT` (3000), `HOST` (127.0.0.1), `WEBHOOK_SECRET`
-(иначе генерируется в `.webhook-secret`), `TUNNEL_VERBOSE=1` — показывать вывод ssh-туннеля,
+Необязательные переменные окружения: `PORT` (3000), `HOST` (127.0.0.1), `TUNNEL_VERBOSE=1` — показывать вывод ssh-туннеля,
 `JOKE_API_URL`, `DOG_API_URL` — адреса JokeAPI и Dog CEO (например, чтобы проверить ответ при недоступном сервисе).
 
 ## Структура
@@ -66,7 +72,7 @@ npm run webhook:set -- https://<адрес>   # зарегистрировать
 ```
 src/
   index.mjs                 composition root
-  config.mjs                конфиг и секреты
+  config.mjs                конфиг из переменных окружения
   presentation/             слой представления
     http/app.mjs            Hono-приложение: webhook (секрет → JSON → лимит → 200), /health
     http/security.mjs       проверка secret token, дедупликация update_id
