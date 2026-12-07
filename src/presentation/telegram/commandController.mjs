@@ -38,6 +38,8 @@ export function createCommandController({ telegram, useCases, logger, botUsernam
   // UC-1 showHelp: бизнес-логики нет — статический текст.
   const showHelp = async (_cmd, message) => formatStart(message.from?.first_name);
 
+
+  //роутинг команд: команда → функция, которая вызывает юзкейс и форматирует результат.
   const commands = {
     start: showHelp,
     help: showHelp,
@@ -45,6 +47,8 @@ export function createCommandController({ telegram, useCases, logger, botUsernam
     // UC-2 getCurrentWeather
     weather: async ({ argsText }) => formatWeather(await getCurrentWeather({ city: argsText })),
 
+
+    // UC-4 listCurrencies
     convert: async ({ args }) => {
       // UC-4 listCurrencies
       if (args.length === 0) return formatConvertHelp(await listCurrencies());
