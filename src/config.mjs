@@ -1,56 +1,81 @@
 /**
- * Конфигурация приложения. Секреты берутся из token.mjs (в .gitignore),
- * остальное — из переменных окружения с безопасными значениями по умолчанию.
+ * Конфигурация приложения — только из переменных окружения (process.env).
+ *
+ * Код не читает файлы с секретами и ничего не генерирует. Откуда взялись переменные,
+ * решает запуск: npm-скрипты передают Node флаг --env-file-if-exists=.env,
+ * а переменные, уже заданные в окружении (shell, CI, хостинг), важнее значений из .env.
+ * Образец со списком переменных — .env.example.
  */
-import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { TELEGRAM_TOKEN, WEATHER_API_KEY } from '../token.mjs';
 import { registerSecret } from './shared/logger.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SECRET_FILE = path.join(ROOT, '.webhook-secret');
+// Telegram разрешает в secret_token только A-Z a-z 0-9 _ - и длину 1..256; берём от 32 символов.
+const WEBHOOK_SECRET_FORMAT = /^[A-Za-z0-9_-]{32,256}$/;
+const GENERATE_HINT = 'node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'base64url\'))"';
 
-// Telegram разрешает в secret_token только A-Z a-z 0-9 _ - и длину 1..256.
-const SECRET_FORMAT = /^[A-Za-z0-9_-]{32,256}$/;
+const env = process.env;
+const missing = [];
 
 /**
- * Общий секрет («печать») между Telegram и нашим сервером.
- * Генерируется один раз (256 бит энтропии), хранится в .webhook-secret с правами 600.
- * Его знают только Telegram (получает в setWebhook) и мы.
+ * Без обязательных настроек приложение не запускается: короткое сообщение без стектрейса
+ * и код выхода 1, чтобы запуск (npm, systemd, CI) сразу увидел ошибку.
  */
-function loadWebhookSecret() {
-  const fromEnv = process.env.WEBHOOK_SECRET?.trim();
-  if (fromEnv) return fromEnv;
-  if (existsSync(SECRET_FILE)) return readFileSync(SECRET_FILE, 'utf8').trim();
-
-  const secret = randomBytes(32).toString('base64url');
-  writeFileSync(SECRET_FILE, `${secret}\n`, { mode: 0o600 });
-  return secret;
+function failStartup(message) {
+  console.error(`✖ Ошибка конфигурации: ${message}`);
+  process.exit(1);
 }
 
-function required(value, name) {
-  if (typeof value !== 'string' || !value.trim()) {
-    throw new Error(`${name} не задан в token.mjs`);
+function secret(name) {
+  const value = env[name]?.trim();
+  if (!value) missing.push(name);
+  return value ?? '';
+}
+
+const telegramToken = secret('TELEGRAM_TOKEN');
+const weatherApiKey = secret('WEATHER_API_KEY');
+/** Общий секрет («печать») между Telegram и нами: Telegram получает его в setWebhook. */
+const webhookSecret = secret('WEBHOOK_SECRET');
+
+if (missing.length > 0) {
+  failStartup(
+    `Не заданы переменные окружения: ${missing.join(', ')}. ` +
+      'Скопируйте .env.example в .env и заполните его или задайте их в окружении.',
+  );
+}
+if (!WEBHOOK_SECRET_FORMAT.test(webhookSecret)) {
+  failStartup(`WEBHOOK_SECRET: 32–256 символов из A-Z a-z 0-9 _ -. Сгенерировать: ${GENERATE_HINT}`);
+}
+
+/**
+ * Публичный адрес сервиса (например, https://zero1-bot.onrender.com).
+ * Если задан, приложение при старте само регистрирует на нём webhook — туннель не нужен.
+ */
+const publicUrl = env.PUBLIC_URL?.trim().replace(/\/+$/, '') || null;
+if (publicUrl) {
+  let parsed = null;
+  try {
+    parsed = new URL(publicUrl);
+  } catch {
+    // ниже — понятная ошибка
   }
-  return value.trim();
-}
-
-const webhookSecret = loadWebhookSecret();
-if (!SECRET_FORMAT.test(webhookSecret)) {
-  throw new Error('WEBHOOK_SECRET: 32–256 символов из A-Z a-z 0-9 _ -');
+  if (parsed?.protocol !== 'https:') failStartup(`PUBLIC_URL должен быть https-адресом, получено: ${publicUrl}`);
 }
 
 export const config = Object.freeze({
-  telegramToken: required(TELEGRAM_TOKEN, 'TELEGRAM_TOKEN'),
-  weatherApiKey: required(WEATHER_API_KEY, 'WEATHER_API_KEY'),
+  telegramToken,
+  weatherApiKey,
   webhookSecret,
 
-  // Слушаем только loopback: снаружи сервер доступен исключительно через туннель.
-  host: process.env.HOST ?? '127.0.0.1',
-  port: Number(process.env.PORT ?? 3000),
+  publicUrl,
+
+  // По умолчанию слушаем только loopback: локально снаружи сервер доступен лишь через туннель.
+  // На хостинге (Render) нужно HOST=0.0.0.0, порт хостинг передаёт в PORT.
+  host: env.HOST ?? '127.0.0.1',
+  port: Number(env.PORT ?? 3000),
   webhookPath: '/telegram/webhook',
+
+  // Адреса внешних API без ключа. Переопределяются для проверки отказов (AC «неверный адрес»).
+  jokeApiUrl: env.JOKE_API_URL ?? 'https://v2.jokeapi.dev',
+  dogApiUrl: env.DOG_API_URL ?? 'https://dog.ceo/api',
 
   httpTimeoutMs: 8_000,
   maxBodyBytes: 256 * 1024,

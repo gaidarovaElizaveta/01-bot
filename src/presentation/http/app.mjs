@@ -21,7 +21,8 @@ export function createApp({ config, handleUpdate, logger }) {
     c.header('cache-control', 'no-store');
   });
 
-  app.get('/health', (c) => c.text('ok'));
+  // Только «сервис запущен»: без секретов и без обращений к внешним сервисам.
+  app.get('/health', (c) => c.json({ status: 'ok' }));
 
   app.post(
     config.webhookPath,

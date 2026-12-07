@@ -60,5 +60,7 @@ test('webhook: мусор, большое тело, не тот тип/мето�
   assert.equal((await post(app, { body: JSON.stringify({ update_id: 2, pad: 'x'.repeat(2048) }) })).status, 413);
   assert.equal((await app.request(PATH)).status, 405);
   assert.equal((await app.request('/other', { method: 'POST' })).status, 404);
-  assert.equal(await (await app.request('/health')).text(), 'ok');
+  const health = await app.request('/health');
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: 'ok' });
 });

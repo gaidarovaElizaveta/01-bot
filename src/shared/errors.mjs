@@ -1,22 +1,49 @@
 /**
  * Общие типы ошибок. Используются всеми слоями.
  *
- * AppError несёт `userMessage` — безопасный текст, который можно показать
- * пользователю в Telegram. Технические детали остаются в `message` / `cause`
- * и попадают только в логи.
+ * Ошибка несёт `code` (что случилось) и `data` (подробности для ответа, например город).
+ * Текста для пользователя здесь нет: его по коду собирает presenter команды.
+ * Технические детали остаются в `message` / `cause` и попадают только в логи.
  */
+export const ErrorCode = Object.freeze({
+  // UC-2 погода
+  CITY_REQUIRED: 'CITY_REQUIRED',
+  CITY_TOO_LONG: 'CITY_TOO_LONG',
+  CITY_NOT_FOUND: 'CITY_NOT_FOUND',
+  WEATHER_UNAVAILABLE: 'WEATHER_UNAVAILABLE',
+  // UC-3, UC-4 валюты
+  AMOUNT_INVALID: 'AMOUNT_INVALID',
+  AMOUNT_TOO_LARGE: 'AMOUNT_TOO_LARGE',
+  CURRENCY_CODE_INVALID: 'CURRENCY_CODE_INVALID',
+  CURRENCY_NOT_SUPPORTED: 'CURRENCY_NOT_SUPPORTED',
+  RATES_UNAVAILABLE: 'RATES_UNAVAILABLE',
+  // UC-5 шутки
+  JOKE_NOT_FOUND: 'JOKE_NOT_FOUND',
+  JOKE_UNAVAILABLE: 'JOKE_UNAVAILABLE',
+  // UC-6 фото собак
+  DOG_UNAVAILABLE: 'DOG_UNAVAILABLE',
+});
+
 export class AppError extends Error {
-  constructor(userMessage, { cause, details } = {}) {
-    super(details ?? userMessage, { cause });
+  /**
+   * @param {string} code  одно из ErrorCode
+   * @param {object} [options]
+   * @param {Record<string, unknown>} [options.data]  данные для текста ответа
+   * @param {string} [options.details]  подробности для лога
+   * @param {unknown} [options.cause]
+   */
+  constructor(code, { data = {}, details, cause } = {}) {
+    super(details ? `${code}: ${details}` : code, { cause });
     this.name = new.target.name;
-    this.userMessage = userMessage;
+    this.code = code;
+    this.data = data;
   }
 }
 
 /** Пользователь ввёл некорректные данные. */
 export class ValidationError extends AppError {}
 
-/** Запрошенная сущность не найдена (город, валюта). */
+/** Запрошенная сущность не найдена (город, валюта, шутки в категории). */
 export class NotFoundError extends AppError {}
 
 /** Внешний сервис недоступен или ответил ошибкой. */

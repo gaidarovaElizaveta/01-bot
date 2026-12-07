@@ -18,3 +18,17 @@ export function parseCommand(text) {
     args: argsText ? argsText.split(/\s+/) : [],
   };
 }
+
+/**
+ * Аргументы /convert: «100 USD EUR», «100 usd to eur», «10,5 USD в EUR».
+ * Только разбор: сумма → число (запятая как точка), служебные слова to / в / in пропускаются.
+ * Проверки (сумма > 0, коды валют) — в юзкейсе.
+ * @param {string[]} args
+ * @returns {{ amount: number, from: string|undefined, to: string|null }}
+ */
+export function parseConvertArgs(args) {
+  const [rawAmount, from, ...rest] = args;
+  const amount = Number(String(rawAmount ?? '').replace(',', '.'));
+  const to = rest.find((w) => !/^(to|в|in)$/i.test(w)) ?? null;
+  return { amount, from, to };
+}

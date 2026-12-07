@@ -1,0 +1,35 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Секретов здесь нет: TELEGRAM_TOKEN, WEATHER_API_KEY, WEBHOOK_SECRET помечены sync: false —
+# Render спросит их при создании сервиса из Blueprint и хранит в своём Environment.
+services:
+  - type: web
+    name: zero1-bot
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    # Пересобираем только при изменении кода и зависимостей: правки docs/, README, тестов деплой не запускают.
+    buildFilter:
+      paths:
+        - src/**
+        - package.json
+        - package-lock.json
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # Слушать все интерфейсы контейнера, иначе Render не увидит открытый порт. PORT Render задаёт сам.
+      - key: HOST
+        value: 0.0.0.0
+      # Публичный адрес: при старте бот сам регистрирует webhook на PUBLIC_URL/telegram/webhook.
+      - key: PUBLIC_URL
+        value: https://zero1-bot.onrender.com
+      - key: TELEGRAM_TOKEN
+        sync: false
+      - key: WEATHER_API_KEY
+        sync: false
+      - key: WEBHOOK_SECRET
+        sync: false

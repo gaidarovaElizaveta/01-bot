@@ -1,27 +1,22 @@
 /**
- * Регистрация webhook в Telegram. Здесь заключается «договор»:
- * Telegram получает URL и secret_token, которым будет подписывать каждый запрос.
+ * Обёртка для скриптов: клиент Telegram из конфигурации и регистрация webhook.
+ * Сам «договор» с Telegram — в src/presentation/telegram/webhookSetup.mjs.
  */
 import { config } from '../../src/config.mjs';
-import { createTelegramClient } from '../../src/data/telegramClient.mjs';
-import { BOT_COMMANDS } from '../../src/presentation/telegram/commandController.mjs';
+import { createTelegramClient } from '../../src/adapters/telegramClient.mjs';
+import { registerWebhook as register } from '../../src/presentation/telegram/webhookSetup.mjs';
 
 export const telegram = createTelegramClient({ token: config.telegramToken, timeoutMs: 15_000 });
 
-export async function registerWebhook(publicBaseUrl) {
-  const base = new URL(publicBaseUrl);
-  if (base.protocol !== 'https:') throw new Error('Telegram принимает только https-адреса webhook');
-  const url = new URL(config.webhookPath, base).toString();
-
-  await telegram.setWebhook({
-    url,
-    secret_token: config.webhookSecret,
-    allowed_updates: ['message'], // получаем только то, что обрабатываем
-    max_connections: 10,
-    drop_pending_updates: true,
+// Ручная регистрация и туннель сбрасывают накопившиеся обновления: адрес сменился, старые уже не нужны.
+export function registerWebhook(publicBaseUrl) {
+  return register({
+    telegram,
+    publicUrl: publicBaseUrl,
+    webhookPath: config.webhookPath,
+    secret: config.webhookSecret,
+    dropPending: true,
   });
-  await telegram.setMyCommands(BOT_COMMANDS);
-  return url;
 }
 
 export async function printWebhookInfo() {
