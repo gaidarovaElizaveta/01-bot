@@ -80,3 +80,19 @@ test('со всеми переменными конфигурация загру
   assert.equal(result.status, 0, result.stderr);
   for (const value of Object.values(VALID)) assert.ok(!result.stdout.includes(value));
 });
+
+test('PUBLIC_URL не https: падает на старте', () => {
+  for (const bad of ['http://zero1-bot.onrender.com', 'zero1-bot.onrender.com']) {
+    const result = run(['src/index.mjs'], { ...VALID, PUBLIC_URL: bad });
+    assertFailsOnStart(result, /PUBLIC_URL должен быть https-адресом/);
+  }
+});
+
+test('PUBLIC_URL: лишний слеш в конце убирается', () => {
+  const result = run(
+    ['--input-type=module', '-e', "const { config } = await import('./src/config.mjs'); console.log(config.publicUrl)"],
+    { ...VALID, PUBLIC_URL: 'https://zero1-bot.onrender.com/' },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), 'https://zero1-bot.onrender.com');
+});

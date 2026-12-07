@@ -45,12 +45,30 @@ if (!WEBHOOK_SECRET_FORMAT.test(webhookSecret)) {
   failStartup(`WEBHOOK_SECRET: 32–256 символов из A-Z a-z 0-9 _ -. Сгенерировать: ${GENERATE_HINT}`);
 }
 
+/**
+ * Публичный адрес сервиса (например, https://zero1-bot.onrender.com).
+ * Если задан, приложение при старте само регистрирует на нём webhook — туннель не нужен.
+ */
+const publicUrl = env.PUBLIC_URL?.trim().replace(/\/+$/, '') || null;
+if (publicUrl) {
+  let parsed = null;
+  try {
+    parsed = new URL(publicUrl);
+  } catch {
+    // ниже — понятная ошибка
+  }
+  if (parsed?.protocol !== 'https:') failStartup(`PUBLIC_URL должен быть https-адресом, получено: ${publicUrl}`);
+}
+
 export const config = Object.freeze({
   telegramToken,
   weatherApiKey,
   webhookSecret,
 
-  // Слушаем только loopback: снаружи сервер доступен исключительно через туннель.
+  publicUrl,
+
+  // По умолчанию слушаем только loopback: локально снаружи сервер доступен лишь через туннель.
+  // На хостинге (Render) нужно HOST=0.0.0.0, порт хостинг передаёт в PORT.
   host: env.HOST ?? '127.0.0.1',
   port: Number(env.PORT ?? 3000),
   webhookPath: '/telegram/webhook',

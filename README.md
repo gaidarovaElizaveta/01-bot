@@ -54,6 +54,33 @@ npm run tunnel
 
 Адрес `xxx.lhr.life` периодически меняется — скрипт замечает это и перерегистрирует webhook сам.
 
+## Деплой на Render
+
+На хостинге туннель и `.env` не нужны: переменные задаются в настройках сервиса, а webhook бот регистрирует сам при старте.
+
+Web Service на [render.com](https://render.com):
+
+| Настройка | Значение |
+|---|---|
+| Build Command | `npm ci` |
+| Start Command | `npm start` |
+| Health Check Path | `/health` |
+
+Environment (Settings → Environment):
+
+| Переменная | Значение |
+|---|---|
+| `TELEGRAM_TOKEN` | токен бота |
+| `WEATHER_API_KEY` | ключ WeatherAPI |
+| `WEBHOOK_SECRET` | любой секрет 32–256 символов `A-Z a-z 0-9 _ -` (генерация — выше) |
+| `PUBLIC_URL` | `https://zero1-bot.onrender.com` |
+| `HOST` | `0.0.0.0` — иначе Render не увидит открытый порт |
+
+`PORT` Render задаёт сам. При старте в логе должно появиться `Webhook зарегистрирован: https://…/telegram/webhook`.
+
+Бесплатный инстанс засыпает без запросов; первое сообщение будит его (до ~1 мин), Telegram повторит доставку сам.
+Пока бот работает на Render, не запускайте локально `npm run tunnel`: туннель перенаправит webhook на себя, а при остановке снимет его.
+
 ## Прочее
 
 ```bash
@@ -65,7 +92,7 @@ npm run webhook:set -- https://<адрес>   # зарегистрировать
 ```
 
 Необязательные переменные окружения: `PORT` (3000), `HOST` (127.0.0.1), `TUNNEL_VERBOSE=1` — показывать вывод ssh-туннеля,
-`JOKE_API_URL`, `DOG_API_URL` — адреса JokeAPI и Dog CEO (например, чтобы проверить ответ при недоступном сервисе).
+`PUBLIC_URL` — публичный https-адрес сервиса (бот сам регистрирует webhook при старте), `JOKE_API_URL`, `DOG_API_URL` — адреса JokeAPI и Dog CEO (например, чтобы проверить ответ при недоступном сервисе).
 
 ## Структура
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Ручное управление webhook:
- *   npm run webhook:set -- https://xxx.trycloudflare.com
+ *   npm run webhook:set -- https://xxx.lhr.life
  *   npm run webhook:info
  *   npm run webhook:delete
  */

@@ -20,6 +20,7 @@ import { createDogUseCases } from './business/dog.mjs';
 
 import { createCommandController } from './presentation/telegram/commandController.mjs';
 import { createApp } from './presentation/http/app.mjs';
+import { registerWebhook } from './presentation/telegram/webhookSetup.mjs';
 
 const { httpTimeoutMs: timeoutMs } = config;
 
@@ -53,7 +54,25 @@ const app = createApp({ config, handleUpdate, logger });
 
 const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, () => {
   logger.info(`Сервер слушает http://${config.host}:${config.port}${config.webhookPath}`);
+  if (config.publicUrl) void setupWebhook();
 });
+
+// На хостинге с постоянным адресом (PUBLIC_URL) webhook регистрируем сами при каждом старте.
+// Накопившиеся обновления не сбрасываем: после «сна» бесплатного инстанса Render
+// именно запрос Telegram его и будит, и это сообщение не должно потеряться.
+async function setupWebhook() {
+  try {
+    const url = await registerWebhook({
+      telegram,
+      publicUrl: config.publicUrl,
+      webhookPath: config.webhookPath,
+      secret: config.webhookSecret,
+    });
+    logger.info(`Webhook зарегистрирован: ${url}`);
+  } catch (err) {
+    logger.error('Не удалось зарегистрировать webhook (PUBLIC_URL):', err);
+  }
+}
 // Защита от «медленных» клиентов.
 server.headersTimeout = 5_000;
 server.requestTimeout = 10_000;
