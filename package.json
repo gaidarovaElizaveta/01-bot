@@ -8,12 +8,12 @@
     "node": ">=22.9"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env src/index.mjs",
-    "dev": "node --env-file-if-exists=.env --watch src/index.mjs",
-    "tunnel": "node --env-file-if-exists=.env scripts/tunnel.mjs",
-    "webhook:set": "node --env-file-if-exists=.env scripts/webhook.mjs set",
-    "webhook:info": "node --env-file-if-exists=.env scripts/webhook.mjs info",
-    "webhook:delete": "node --env-file-if-exists=.env scripts/webhook.mjs delete",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local src/index.mjs",
+    "dev": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --watch src/index.mjs",
+    "tunnel": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/tunnel.mjs",
+    "webhook:set": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/webhook.mjs set",
+    "webhook:info": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/webhook.mjs info",
+    "webhook:delete": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/webhook.mjs delete",
     "docs:diagrams": "node scripts/render-diagrams.mjs",
     "test": "node --test \"test/**/*.test.mjs\""
   },

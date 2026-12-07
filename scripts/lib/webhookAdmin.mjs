@@ -3,7 +3,7 @@
  * Сам «договор» с Telegram — в src/presentation/telegram/webhookSetup.mjs.
  */
 import { config } from '../../src/config.mjs';
-import { createTelegramClient } from '../../src/data/telegramClient.mjs';
+import { createTelegramClient } from '../../src/adapters/telegramClient.mjs';
 import { registerWebhook as register } from '../../src/presentation/telegram/webhookSetup.mjs';
 
 export const telegram = createTelegramClient({ token: config.telegramToken, timeoutMs: 15_000 });

@@ -1,22 +1,26 @@
 /**
  * Composition root: собирает три слоя и запускает HTTP-сервер.
  *
- *   presentation (Hono http, telegram)  →  business (use cases)  →  data (API clients)
+ *   presentation (Hono http, telegram, presenters)  →  application (use cases)  →  adapters (API clients)
+ *   + временное исключение: application → presentation/telegram/presenters
  */
 import { serve } from '@hono/node-server';
 import { config } from './config.mjs';
 import { logger } from './shared/logger.mjs';
 
-import { createTelegramClient } from './data/telegramClient.mjs';
-import { createWeatherApiClient } from './data/weatherApiClient.mjs';
-import { createFrankfurterClient } from './data/frankfurterClient.mjs';
-import { createJokeApiClient } from './data/jokeApiClient.mjs';
-import { createDogCeoClient } from './data/dogCeoClient.mjs';
+import { createTelegramClient } from './adapters/telegramClient.mjs';
+import { createWeatherApiClient } from './adapters/weatherApiClient.mjs';
+import { createFrankfurterClient } from './adapters/frankfurterClient.mjs';
+import { createJokeApiClient } from './adapters/jokeApiClient.mjs';
+import { createDogCeoClient } from './adapters/dogCeoClient.mjs';
 
-import { createWeatherUseCases } from './business/weather.mjs';
-import { createCurrencyUseCases } from './business/currency.mjs';
-import { createJokeUseCases } from './business/joke.mjs';
-import { createDogUseCases } from './business/dog.mjs';
+import { createShowHelp } from './application/showHelp.mjs';
+import { createGetCurrentWeather } from './application/getCurrentWeather.mjs';
+import { createCurrencyCatalog } from './application/currencyCatalog.mjs';
+import { createConvertCurrency } from './application/convertCurrency.mjs';
+import { createListCurrencies } from './application/listCurrencies.mjs';
+import { createGetJoke } from './application/getJoke.mjs';
+import { createGetRandomDogPhoto } from './application/getRandomDogPhoto.mjs';
 
 import { createCommandController } from './presentation/telegram/commandController.mjs';
 import { createApp } from './presentation/http/app.mjs';
@@ -24,20 +28,22 @@ import { registerWebhook } from './presentation/telegram/webhookSetup.mjs';
 
 const { httpTimeoutMs: timeoutMs } = config;
 
-// Data
+// Adapters
 const telegram = createTelegramClient({ token: config.telegramToken, timeoutMs });
 const weatherClient = createWeatherApiClient({ apiKey: config.weatherApiKey, timeoutMs });
 const ratesClient = createFrankfurterClient({ timeoutMs });
 const jokeClient = createJokeApiClient({ baseUrl: config.jokeApiUrl, timeoutMs });
 const dogClient = createDogCeoClient({ baseUrl: config.dogApiUrl, timeoutMs });
 
-// Business: юзкейсы getCurrentWeather (UC-2), convertCurrency (UC-3), listCurrencies (UC-4),
-// getJoke (UC-5), getRandomDogPhoto (UC-6)
+// Application: по юзкейсу на команду
+const catalog = createCurrencyCatalog({ ratesClient });
 const useCases = {
-  ...createWeatherUseCases({ weatherClient }),
-  ...createCurrencyUseCases({ ratesClient }),
-  ...createJokeUseCases({ jokeClient }),
-  ...createDogUseCases({ dogClient }),
+  showHelp: createShowHelp(),                                              // UC-1
+  getCurrentWeather: createGetCurrentWeather({ weatherClient, logger }),    // UC-2
+  convertCurrency: createConvertCurrency({ ratesClient, catalog, logger }), // UC-3
+  listCurrencies: createListCurrencies({ catalog, logger }),               // UC-4
+  getJoke: createGetJoke({ jokeClient, logger }),                          // UC-5
+  getRandomDogPhoto: createGetRandomDogPhoto({ dogClient, logger }),       // UC-6
 };
 
 // Presentation

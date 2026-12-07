@@ -13,6 +13,6 @@
 | [03-joke.md](03-joke.md) | Команда `/joke` — случайная шутка через JokeAPI |
 | [04-dog.md](04-dog.md) | Команда `/dog` — случайное фото собаки через Dog CEO API |
 
-Юзкейсы и сценарии по этим ТЗ — [../diagrams/use-cases](../diagrams/use-cases/1-use-cases.md).
+Юзкейсы и сценарии по этим ТЗ — [../use-cases](../use-cases/1-use-cases.md).
 
 Диаграммы к спецификациям — в [../diagrams](../diagrams/README.md).

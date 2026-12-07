@@ -17,12 +17,12 @@ Telegram-бот, который по команде показывает тек�
 
 | Юзкейс | Команда | Что делает | Где в коде |
 |---|---|---|---|
-| **UC-1** Показать справку | `/start`, `/help` | Приветствие и примеры всех команд | `presentation/telegram/presenter.mjs` → `formatStart` |
-| **UC-2** Узнать погоду | `/weather <город>` | Текущая погода в городе | `business/weather.mjs` → `getCurrentWeather` |
-| **UC-3** Конвертировать сумму | `/convert <сумма> <из> [в]` | Пересчёт по курсу ЕЦБ | `business/currency.mjs` → `convertCurrency` |
-| **UC-4** Список валют | `/convert` без аргументов | Формат команды и коды поддерживаемых валют | `business/currency.mjs` → `listCurrencies` |
-| **UC-5** Получить шутку | `/joke [категория]` | Случайная безопасная шутка, при желании из категории | `business/joke.mjs` → `getJoke` |
-| **UC-6** Получить фото собаки | `/dog` | Случайное фото собаки картинкой | `business/dog.mjs` → `getRandomDogPhoto` |
+| **UC-1** Показать справку | `/start`, `/help` | Приветствие и примеры всех команд | `application/showHelp.mjs` → `startPresenter` |
+| **UC-2** Узнать погоду | `/weather <город>` | Текущая погода в городе | `application/getCurrentWeather.mjs` → `weatherPresenter` |
+| **UC-3** Конвертировать сумму | `/convert <сумма> <из> [в]` | Пересчёт по курсу ЕЦБ | `application/convertCurrency.mjs` → `convertPresenter` |
+| **UC-4** Список валют | `/convert` без аргументов | Формат команды и коды поддерживаемых валют | `application/listCurrencies.mjs` → `convertPresenter` |
+| **UC-5** Получить шутку | `/joke [категория]` | Случайная безопасная шутка, при желании из категории | `application/getJoke.mjs` → `jokePresenter` |
+| **UC-6** Получить фото собаки | `/dog` | Случайное фото собаки картинкой | `application/getRandomDogPhoto.mjs` → `dogPresenter` |
 
 Связь «команда → юзкейс» — в [commandController.mjs](../../src/presentation/telegram/commandController.mjs).
 Меню команд в Telegram (`/start`, `/weather`, `/convert`, `/joke`, `/dog`) регистрируется вместе с webhook.
@@ -153,7 +153,7 @@ Telegram-бот, который по команде показывает тек�
 
 ## Нефункциональные требования
 
-- **Окружение:** локальный запуск (`127.0.0.1:3000`), Node.js ≥ 22.9, наружу — только через туннель.
+- **Окружение:** Node.js ≥ 22.9; продакшен — Render (`0.0.0.0:$PORT`, HTTPS от Render), локально — `127.0.0.1:3000` и туннель.
 - **Отклик:** Telegram получает `200 OK` сразу, ответ пользователю отправляется после запроса к внешнему API
   (таймаут внешних запросов — 8 с).
 - **Надёжность:** повторная доставка одного и того же сообщения (`update_id`) не приводит к повторному ответу.

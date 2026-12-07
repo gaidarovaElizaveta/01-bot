@@ -1,8 +1,8 @@
 # C4 · Уровень 2 — Контейнеры
 
-Из каких запускаемых частей состоит система и как они общаются.
-
-Зелёной рамкой отмечено новое по ТЗ [03-joke](../../specs/03-joke.md) и [04-dog](../../specs/04-dog.md): добавлено вместе с командами `/joke` и `/dog`.
+Из каких запускаемых частей состоит система и как они общаются. Не зависит от того, где система запущена:
+как контейнеры размещены локально и на Render — на deployment-диаграммах
+([локальная](4-1-deployment-local.md), [production](4-2-deployment-production.md)).
 
 ```mermaid
 ---
@@ -13,58 +13,38 @@ flowchart TB
 [Software System, внешняя]
 Шлёт webhook, принимает ответы`"]
 
-  edge["`**Сервер туннеля**
-[Software System, внешняя]
-localhost.run (xxx.lhr.life).
-TLS с доверенным сертификатом`"]
-
-  subgraph local["Локальная машина (localhost)"]
+  subgraph system["01-bot"]
     direction TB
-    agent["`**Агент туннеля**
-[Container: ssh -R]
-Исходящее шифрованное соединение,
-входящих портов не открывает`"]
-
     app["`**Bot App**
-[Container: Node.js 24 + Hono]
+[Container: Node.js + Hono]
 Проверяет подлинность запросов,
 выполняет юзкейсы UC-1…UC-6,
 ходит во внешние API.
-Слушает 127.0.0.1:3000`"]
+GET /health, POST /telegram/webhook`"]
 
-    secrets[("`**Окружение**
+    env[("`**Окружение**
 [Container: переменные окружения]
 TELEGRAM_TOKEN, WEATHER_API_KEY,
-WEBHOOK_SECRET. Локально — из .env
-(в .gitignore, права 600)`")]
+WEBHOOK_SECRET, PUBLIC_URL, HOST, PORT`")]
 
     scripts["`**Скрипты управления**
-[Container: Node.js]
+[Container: Node.js, только локально]
 tunnel.mjs, webhook.mjs:
-запуск туннеля,
-регистрация webhook`"]
+туннель, ручная регистрация webhook`"]
   end
 
-  weather["`**WeatherAPI.com**
-[Software System, внешняя]`"]
-  fx["`**Frankfurter**
-[Software System, внешняя]`"]
-  joke["`**JokeAPI**
-[Software System, внешняя]`"]
+  weather["`**WeatherAPI.com**`"]
+  fx["`**Frankfurter**`"]
+  joke["`**JokeAPI**`"]
   dog["`**Dog CEO**
-[Software System, внешняя]
 dog.ceo/api + images.dog.ceo`"]
 
   telegram -- "`POST /telegram/webhook
-[HTTPS + secret token]`" --> edge
-  edge -- "`Пробрасывает
-[SSH-туннель]`" --> agent
-  agent -- "`Пробрасывает
-[HTTP по loopback]`" --> app
-  app -- "`process.env при старте
-[--env-file-if-exists=.env]`" --> secrets
-  app -- "`sendMessage, sendPhoto, getMe
-[HTTPS]`" --> telegram
+[HTTPS + secret token]`" --> app
+  app -- "`process.env при старте`" --> env
+  app -- "`setWebhook при старте (PUBLIC_URL),
+sendMessage, sendPhoto, getMe
+[HTTPS, bot token]`" --> telegram
   app -- "`UC-2: current.json
 [HTTPS/JSON]`" --> weather
   app -- "`UC-3, UC-4: latest, currencies
@@ -75,27 +55,25 @@ dog.ceo/api + images.dog.ceo`"]
 [HTTPS/JSON]`" --> dog
   telegram -- "`UC-6: скачивает фото
 [HTTPS]`" --> dog
-  scripts -- "Запускает" --> agent
-  scripts -- "process.env" --> secrets
-  scripts -- "`setWebhook с secret_token
+  scripts -- "process.env" --> env
+  scripts -- "`setWebhook, getWebhookInfo
 [HTTPS]`" --> telegram
 
   classDef container fill:#438dd5,stroke:#3c7fc0,color:#ffffff
   classDef external fill:#8a8a8a,stroke:#6b6b6b,color:#ffffff
-  class agent,app,secrets,scripts container
-  class telegram,edge,weather,fx external
   classDef externalNew fill:#8a8a8a,stroke:#2e7d32,stroke-width:4px,color:#ffffff
+  class app,env,scripts container
+  class telegram,weather,fx external
   class joke,dog externalNew
-  style local fill:#ffffff,stroke:#444444,stroke-width:1px,stroke-dasharray:6 4,color:#444444
+  style system fill:#ffffff,stroke:#444444,stroke-width:1px,stroke-dasharray:6 4,color:#444444
 ```
 
 🖼 Картинка: [svg/2-containers.svg](svg/2-containers.svg)
 
 | Контейнер | Технология | Ответственность |
 |---|---|---|
-| Агент туннеля | `ssh -R …@localhost.run` | Исходящее шифрованное соединение; Telegram видит только публичный адрес туннеля |
-| **Bot App** | Node.js ≥ 22.9, Hono + `@hono/node-server` | Webhook-сервер и вся логика бота (уровень 3) |
-| Окружение | переменные окружения; локально — файл `.env`, который загружает Node | Секреты и настройки. Код их не хранит, только читает `process.env`; в логи значения попадают замаскированными |
-| Скрипты управления | `npm run tunnel`, `npm run webhook:*` | Заключают «договор» с Telegram: регистрируют URL и `secret_token` |
+| **Bot App** | Node.js ≥ 22.9, Hono + `@hono/node-server` | Webhook-сервер, `/health` и вся логика бота (уровень 3) |
+| Окружение | переменные окружения: локально — `.env` + `.env.local`, на Render — Environment сервиса | Секреты и настройки. Код только читает `process.env`; без обязательных переменных Bot App не стартует |
+| Скрипты управления | `npm run tunnel`, `npm run webhook:*` | Локально: туннель и регистрация webhook. На Render не нужны — Bot App регистрирует webhook сам по `PUBLIC_URL` |
 
-Назад: [Уровень 1](1-context.md) · Дальше: [Уровень 3 — Компоненты](3-components.md)
+Назад: [Уровень 1](1-context.md) · Дальше: [Уровень 3 — Компоненты по юзкейсам](3-1-components-start.md)
